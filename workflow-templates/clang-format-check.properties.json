@@ -1,0 +1,5 @@
+{
+    "name": "clang-format check",
+    "description": "Checks that the lines a pull request changes follow .clang-format (shared nemomobile-ux workflow).",
+    "filePatterns": ["\\.clang-format$"]
+}

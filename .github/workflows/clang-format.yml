@@ -1,0 +1,62 @@
+# Reusable clang-format check for the nemomobile-ux repositories. It checks only the lines a change touches:
+# for a pull request the merge diff (merge commit against its first parent, the target branch), for a push the
+# pushed range. Old code that is not formatted yet does not fail the check.
+name: clang-format
+
+on:
+  workflow_call:
+    inputs:
+      exclude:
+        description: "Extra git pathspecs to skip, space separated, e.g. ':(exclude)3rdparty'"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Changed lines
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Ubuntu 24.04 ships a fixed clang-format 18.1.3, so the result does not drift between runs.
+      - name: Install clang-format
+        run: sudo apt-get update -qq && sudo apt-get install -y clang-format-18
+
+      - name: Check formatting of changed lines
+        env:
+          CLANG_FORMAT_DIFF: clang-format-diff-18
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          # check-start
+          if [ "$EVENT" = "pull_request" ]; then
+              base=HEAD^1
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              base=$BEFORE
+          else
+              base=$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)
+          fi
+          echo "Checking the lines changed between $(git rev-parse --short "$base") and $(git rev-parse --short HEAD)"
+          git diff -U0 --no-color "$base" HEAD -- '*.c' '*.cpp' '*.h' '*.hpp' $EXCLUDE \
+              | "$CLANG_FORMAT_DIFF" -p1 > format.diff
+          if [ -s format.diff ]; then
+              cat format.diff
+              {
+                  echo "### clang-format: changed lines are not formatted"
+                  echo '```diff'
+                  cat format.diff
+                  echo '```'
+                  echo "Fix it locally: \`git diff -U0 origin/$DEFAULT_BRANCH...HEAD | $CLANG_FORMAT_DIFF -p1 -i\`"
+              } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+              echo "Fix it locally: git diff -U0 origin/$DEFAULT_BRANCH...HEAD | $CLANG_FORMAT_DIFF -p1 -i"
+              exit 1
+          fi
+          echo "All changed lines are formatted."
+          # check-end
