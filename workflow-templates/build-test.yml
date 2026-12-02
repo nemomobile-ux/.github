@@ -1,0 +1,17 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  build-test:
+    uses: nemomobile-ux/.github/.github/workflows/build-test.yml@v1
+    with:
+      # Source package in devel:NemoMobile; its BuildRequires are installed.
+      package: $PACKAGE
+      # For AddressSanitizer and valgrind jobs:
+      # variants: '["plain", "asan", "valgrind"]'
+      # extra-packages: valgrind
+      # valgrind-command: tests/run-valgrind.sh build
