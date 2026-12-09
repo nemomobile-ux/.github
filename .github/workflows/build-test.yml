@@ -1,10 +1,9 @@
 name: Build and test
 
 # Reusable workflow: installs the build dependencies of a package from devel:NemoMobile in an openSUSE Tumbleweed
-# container (zypper source-install -d, the zypper form of dnf builddep), then runs the repository's own build and
-# test script once per variant: `SCRIPT VARIANT`. The script keeps the compiler flags, environment and test commands.
-# Variants: plain, asan (AddressSanitizer build) and valgrind (memcheck of the tests); this workflow adds the packages
-# a variant needs (libasan8, valgrind).
+# container (zypper source-install -d, the zypper form of dnf builddep), then runs the caller's command block.
+# The caller passes one block per variant: plain, asan (AddressSanitizer build) and valgrind (memcheck of the tests).
+# Each non-empty block is one job; the asan job also gets libasan8, the valgrind job valgrind.
 
 on:
   workflow_call:
@@ -18,29 +17,50 @@ on:
         required: false
         type: string
         default: ""
-      variants:
-        description: JSON list of jobs to run, from "plain", "asan" and "valgrind"
+      plain:
+        description: Commands that build and test the project (bash -e, run in the repository root)
+        required: true
+        type: string
+      asan:
+        description: Commands for the AddressSanitizer job; empty = no such job
         required: false
         type: string
-        default: '["plain"]'
-      script:
-        description: Build and test script in the repository, called as SCRIPT VARIANT
+        default: ""
+      valgrind:
+        description: Commands for the valgrind job; empty = no such job
         required: false
         type: string
-        default: tests/ci.sh
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  variants:
+    name: Variants
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          ASAN: ${{ inputs.asan }}
+          VALGRIND: ${{ inputs.valgrind }}
+        run: |
+          list='"plain"'
+          if [ -n "$ASAN" ]; then list="$list, \"asan\""; fi
+          if [ -n "$VALGRIND" ]; then list="$list, \"valgrind\""; fi
+          echo "list=[$list]" >> "$GITHUB_OUTPUT"
+
   build-test:
     name: Build and test (${{ matrix.variant }})
+    needs: variants
     runs-on: ubuntu-24.04
     container: opensuse/tumbleweed
     strategy:
       fail-fast: false
       matrix:
-        variant: ${{ fromJSON(inputs.variants) }}
+        variant: ${{ fromJSON(needs.variants.outputs.list) }}
     steps:
       - name: Install build dependencies
         env:
@@ -61,7 +81,7 @@ jobs:
 
       - name: Build and test
         env:
-          SCRIPT: ${{ inputs.script }}
-          VARIANT: ${{ matrix.variant }}
+          COMMANDS: ${{ inputs[matrix.variant] }}
         run: |
-          "$SCRIPT" "$VARIANT"
+          printf '%s\n' "$COMMANDS" > "$RUNNER_TEMP/build-test.sh"
+          bash -e -x "$RUNNER_TEMP/build-test.sh"

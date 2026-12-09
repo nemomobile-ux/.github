@@ -1,4 +1,4 @@
-name: Build and test
+name: Tests
 
 on:
   pull_request:
@@ -6,11 +6,18 @@ on:
     branches: [master]
 
 jobs:
-  build-test:
+  tests:
     uses: nemomobile-ux/.github/.github/workflows/build-test.yml@v2
     with:
       # Source package in devel:NemoMobile; its BuildRequires are installed.
       package: $PACKAGE
-      # The repository's script, called as `tests/ci.sh VARIANT`: configures, builds and runs the tests.
-      # For AddressSanitizer and valgrind jobs:
-      # variants: '["plain", "asan", "valgrind"]'
+      # One block of commands per job, run with bash -e in the repository root. asan and valgrind are optional.
+      plain: |
+        cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+        cmake --build build
+        QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+      # asan: |
+      #   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+      #       -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
+      #   cmake --build build
+      #   QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure

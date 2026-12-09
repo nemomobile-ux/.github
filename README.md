@@ -6,8 +6,8 @@ Shared GitHub configuration of the nemomobile-ux organization.
   pull request or push changes; the repository's own `.clang-format` applies.
 - `.github/workflows/build-test.yml`: reusable build and test in an openSUSE Tumbleweed container. It installs the
   build dependencies of the repository's devel:NemoMobile package (`zypper source-install -d`, like `dnf builddep`)
-  and runs the repository's own script, `tests/ci.sh VARIANT`, for each job: `plain`, `asan` or `valgrind`. The
-  script keeps the build and test commands, so they also run locally. Caller: `workflow-templates/build-test.yml`.
+  and runs the command block the caller gives for each job: `plain`, and optionally `asan` and `valgrind`. The
+  commands stay in the caller's `.github/workflows/tests.yml`. Caller: `workflow-templates/build-test.yml`.
 - `profile/README.md`: the organization page on github.com/nemomobile-ux.
 - `workflow-templates/clang-format-check.yml`: the caller each repository uses, also offered as a template under
   **Actions > New workflow**.
