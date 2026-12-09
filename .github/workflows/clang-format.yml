@@ -44,8 +44,9 @@ jobs:
               base=$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)
           fi
           echo "Checking the lines changed between $(git rev-parse --short "$base") and $(git rev-parse --short HEAD)"
+          # clang-format-diff exits with 1 when it finds changes; the check below prints them and fails.
           git diff -U0 --no-color "$base" HEAD -- '*.c' '*.cpp' '*.h' '*.hpp' $EXCLUDE \
-              | "$CLANG_FORMAT_DIFF" -p1 > format.diff
+              | "$CLANG_FORMAT_DIFF" -p1 > format.diff || true
           if [ -s format.diff ]; then
               cat format.diff
               {
