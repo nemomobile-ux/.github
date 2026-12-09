@@ -1,8 +1,9 @@
 name: Build and test
 
-# Reusable workflow: builds a CMake project in an openSUSE Tumbleweed container with the build dependencies of its
-# package in devel:NemoMobile (zypper source-install -d, the zypper form of dnf builddep), then runs its tests.
-# Each entry of `variants` is one job: plain, asan (AddressSanitizer build) or valgrind (memcheck of the tests).
+# Reusable workflow: installs the build dependencies of a package from devel:NemoMobile in an openSUSE Tumbleweed
+# container (zypper source-install -d, the zypper form of dnf builddep), then runs the caller's command block.
+# The caller passes one block per variant: plain, asan (AddressSanitizer build) and valgrind (memcheck of the tests).
+# Each non-empty block is one job; the asan job also gets libasan8, the valgrind job valgrind.
 
 on:
   workflow_call:
@@ -12,74 +13,75 @@ on:
         required: true
         type: string
       extra-packages:
-        description: More packages to install, separated by spaces (e.g. valgrind for the valgrind variant)
+        description: More packages to install, separated by spaces (e.g. xvfb-run)
         required: false
         type: string
         default: ""
-      variants:
-        description: JSON list of jobs to run, from "plain", "asan" and "valgrind"
-        required: false
+      plain:
+        description: Commands that build and test the project (bash -e, run in the repository root)
+        required: true
         type: string
-        default: '["plain"]'
-      cmake-args:
-        description: Extra arguments for cmake
-        required: false
-        type: string
-        default: ""
-      cxx-flags:
-        description: Extra C++ compiler flags for every variant
+      asan:
+        description: Commands for the AddressSanitizer job; empty = no such job
         required: false
         type: string
         default: ""
-      test-command:
-        description: Command that runs the tests (plain and asan)
-        required: false
-        type: string
-        default: ctest --test-dir build --output-on-failure
-      valgrind-command:
-        description: Command that runs the tests under valgrind (valgrind variant)
+      valgrind:
+        description: Commands for the valgrind job; empty = no such job
         required: false
         type: string
         default: ""
-      asan-options:
-        description: ASAN_OPTIONS for the asan variant
-        required: false
-        type: string
-        default: detect_leaks=0
+
+permissions:
+  contents: read
 
 jobs:
+  variants:
+    name: Variants
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          ASAN: ${{ inputs.asan }}
+          VALGRIND: ${{ inputs.valgrind }}
+        run: |
+          list='"plain"'
+          if [ -n "$ASAN" ]; then list="$list, \"asan\""; fi
+          if [ -n "$VALGRIND" ]; then list="$list, \"valgrind\""; fi
+          echo "list=[$list]" >> "$GITHUB_OUTPUT"
+
   build-test:
     name: Build and test (${{ matrix.variant }})
+    needs: variants
     runs-on: ubuntu-24.04
     container: opensuse/tumbleweed
     strategy:
       fail-fast: false
       matrix:
-        variant: ${{ fromJSON(inputs.variants) }}
-    env:
-      QT_QPA_PLATFORM: offscreen
+        variant: ${{ fromJSON(needs.variants.outputs.list) }}
     steps:
       - name: Install build dependencies
+        env:
+          PACKAGE: ${{ inputs.package }}
+          EXTRA_PACKAGES: ${{ inputs.extra-packages }}
+          VARIANT: ${{ matrix.variant }}
         run: |
+          case "$VARIANT" in
+              asan) EXTRA_PACKAGES="$EXTRA_PACKAGES libasan8" ;;
+              valgrind) EXTRA_PACKAGES="$EXTRA_PACKAGES valgrind" ;;
+          esac
           zypper -n addrepo -f https://download.opensuse.org/repositories/devel:/NemoMobile/openSUSE_Tumbleweed/devel:NemoMobile.repo
           zypper -n --gpg-auto-import-keys refresh
-          zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja ${{ inputs.extra-packages }}
-          zypper -n source-install -d ${{ inputs.package }}
+          zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES
+          zypper -n source-install -d "$PACKAGE"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - name: Configure
-        run: |
-          FLAGS="${{ inputs.cxx-flags }}"
-          if [ "${{ matrix.variant }}" = "asan" ]; then
-              FLAGS="$FLAGS -fsanitize=address -fno-omit-frame-pointer"
-          fi
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="$FLAGS" ${{ inputs.cmake-args }}
-
-      - name: Build
-        run: cmake --build build
-
-      - name: Test
+      - name: Build and test
         env:
-          ASAN_OPTIONS: ${{ inputs.asan-options }}
-        run: ${{ matrix.variant == 'valgrind' && inputs.valgrind-command || inputs.test-command }}
+          COMMANDS: ${{ inputs[matrix.variant] }}
+        run: |
+          printf '%s\n' "$COMMANDS" > "$RUNNER_TEMP/build-test.sh"
+          bash -e -x "$RUNNER_TEMP/build-test.sh"
