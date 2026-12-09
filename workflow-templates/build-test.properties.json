@@ -1,5 +1,5 @@
 {
     "name": "Build and test",
-    "description": "Builds the CMake project with the build dependencies of its devel:NemoMobile package and runs ctest (shared nemomobile-ux workflow).",
+    "description": "Builds the CMake project with the build dependencies of its devel:NemoMobile package and runs its tests/ci.sh (shared nemomobile-ux workflow).",
     "filePatterns": ["CMakeLists\\.txt$"]
 }

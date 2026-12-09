@@ -7,11 +7,10 @@ on:
 
 jobs:
   build-test:
-    uses: nemomobile-ux/.github/.github/workflows/build-test.yml@v1
+    uses: nemomobile-ux/.github/.github/workflows/build-test.yml@v2
     with:
       # Source package in devel:NemoMobile; its BuildRequires are installed.
       package: $PACKAGE
+      # The repository's script, called as `tests/ci.sh VARIANT`: configures, builds and runs the tests.
       # For AddressSanitizer and valgrind jobs:
       # variants: '["plain", "asan", "valgrind"]'
-      # extra-packages: valgrind
-      # valgrind-command: tests/run-valgrind.sh build
