@@ -4,6 +4,7 @@ Shared GitHub configuration of the nemomobile-ux organization.
 
 - `.github/workflows/clang-format.yml`: reusable clang-format check (clang-format 18 on Ubuntu 24.04) of the lines a
   pull request or push changes; the repository's own `.clang-format` applies.
+  A second job validates all `.desktop` files of the repository with `desktop-file-validate`.
 - `.github/workflows/build-test.yml`: reusable build and test in an openSUSE Tumbleweed container. It installs the
   build dependencies of the repository's devel:NemoMobile package (`zypper source-install -d`, like `dnf builddep`)
   and runs the command block the caller gives for each job: `plain`, and optionally `asan` and `valgrind`. The

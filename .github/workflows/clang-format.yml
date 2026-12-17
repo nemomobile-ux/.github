@@ -1,6 +1,7 @@
 # Reusable clang-format check for the nemomobile-ux repositories. It checks only the lines a change touches:
 # for a pull request the merge diff (merge commit against its first parent, the target branch), for a push the
 # pushed range. Old code that is not formatted yet does not fail the check.
+# A second job validates all .desktop files of the repository.
 name: clang-format
 
 on:
@@ -61,3 +62,23 @@ jobs:
           fi
           echo "All changed lines are formatted."
           # check-end
+
+  desktop-files:
+    name: Desktop files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Validate the .desktop files
+        run: |
+          # desktop-start
+          mapfile -t files < <(git ls-files '*.desktop')
+          if [ ${#files[@]} -eq 0 ]; then
+              echo "No .desktop files."
+              exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y desktop-file-utils
+          # Only errors fail the check, warnings and hints are printed.
+          desktop-file-validate "${files[@]}"
+          echo "Valid: ${files[*]}"
+          # desktop-end
