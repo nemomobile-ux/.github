@@ -8,6 +8,7 @@ Shared GitHub configuration of the nemomobile-ux organization.
   build dependencies of the repository's devel:NemoMobile package (`zypper source-install -d`, like `dnf builddep`)
   and runs the command block the caller gives for each job: `plain`, and optionally `asan` and `valgrind`. The
   commands stay in the caller's `.github/workflows/tests.yml`. Caller: `workflow-templates/build-test.yml`.
+  Pictures that the tests save in `build/screenshots` are attached to the run as `screenshots-VARIANT`.
 - `profile/README.md`: the organization page on github.com/nemomobile-ux.
 - `workflow-templates/clang-format-check.yml`: the caller each repository uses, also offered as a template under
   **Actions > New workflow**.
