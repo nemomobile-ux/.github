@@ -93,3 +93,12 @@ jobs:
         run: |
           printf '%s\n' "$COMMANDS" > "$RUNNER_TEMP/build-test.sh"
           bash -e -x "$RUNNER_TEMP/build-test.sh"
+
+      # Tests that save pictures in build/screenshots: download them from the page of the run
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshots-${{ matrix.variant }}
+          path: build/screenshots/*.png
+          if-no-files-found: ignore
