@@ -73,9 +73,17 @@ jobs:
               valgrind) EXTRA_PACKAGES="$EXTRA_PACKAGES valgrind" ;;
           esac
           zypper -n addrepo -f https://download.opensuse.org/repositories/devel:/NemoMobile/openSUSE_Tumbleweed/devel:NemoMobile.repo
-          zypper -n --gpg-auto-import-keys refresh
-          zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES
-          zypper -n source-install -d "$PACKAGE"
+          # The mirrors of openSUSE sometimes refuse a file or time out: wait and try again.
+          for attempt in 1 2 3 4; do
+              if zypper -n --gpg-auto-import-keys refresh --force \
+                  && zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES \
+                  && zypper -n source-install -d "$PACKAGE"; then
+                  exit 0
+              fi
+              echo "::warning::Installation failed (attempt $attempt)"
+              if [ "$attempt" -lt 4 ]; then sleep $((attempt * 60)); fi
+          done
+          exit 1
 
       - uses: actions/checkout@v7.0.1
 
