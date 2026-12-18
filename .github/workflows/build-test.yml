@@ -72,10 +72,11 @@ jobs:
               asan) EXTRA_PACKAGES="$EXTRA_PACKAGES libasan8" ;;
               valgrind) EXTRA_PACKAGES="$EXTRA_PACKAGES valgrind" ;;
           esac
-          zypper -n addrepo -f https://download.opensuse.org/repositories/devel:/NemoMobile/openSUSE_Tumbleweed/devel:NemoMobile.repo
+          repo=https://download.opensuse.org/repositories/devel:/NemoMobile/openSUSE_Tumbleweed/devel:NemoMobile.repo
           # The mirrors of openSUSE sometimes refuse a file or time out: wait and try again.
           for attempt in 1 2 3 4; do
-              if zypper -n --gpg-auto-import-keys refresh --force \
+              if { zypper -n lr devel_NemoMobile > /dev/null || zypper -n addrepo -f "$repo"; } \
+                  && zypper -n --gpg-auto-import-keys refresh --force \
                   && zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES \
                   && zypper -n source-install -d "$PACKAGE"; then
                   exit 0
