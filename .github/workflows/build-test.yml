@@ -63,6 +63,7 @@ jobs:
         variant: ${{ fromJSON(needs.variants.outputs.list) }}
     steps:
       - name: Install build dependencies
+        id: install
         env:
           PACKAGE: ${{ inputs.package }}
           EXTRA_PACKAGES: ${{ inputs.extra-packages }}
@@ -79,16 +80,20 @@ jobs:
                   && zypper -n --gpg-auto-import-keys refresh --force \
                   && zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES \
                   && zypper -n source-install -d "$PACKAGE"; then
+                  echo "installed=true" >> "$GITHUB_OUTPUT"
                   exit 0
               fi
               echo "::warning::Installation failed (attempt $attempt)"
               if [ "$attempt" -lt 4 ]; then sleep $((attempt * 60)); fi
           done
-          exit 1
+          # Usually the openSUSE repositories are down, which says nothing about the change: skip, don't fail
+          echo "::warning::Build and test skipped: the packages could not be installed"
 
       - uses: actions/checkout@v7.0.1
+        if: steps.install.outputs.installed == 'true'
 
       - name: Build and test
+        if: steps.install.outputs.installed == 'true'
         env:
           COMMANDS: ${{ inputs[matrix.variant] }}
         run: |
