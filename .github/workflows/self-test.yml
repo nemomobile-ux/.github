@@ -1,0 +1,27 @@
+name: Self-test of build-test.yml (do not merge)
+
+on:
+  pull_request:
+
+jobs:
+  # Expected green: the packages install and the build step runs
+  installable:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      package: glacier-calc
+      plain: test -f .github/workflows/build-test.yml
+
+  # Expected red on the first attempt, with an error that names the source package
+  missing-source-package:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      package: glacier-nonexistent-3410
+      plain: "true"
+
+  # Expected red on the first attempt, with an error that names the missing package
+  missing-extra-package:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      package: glacier-calc
+      extra-packages: nonexistent-package-3410
+      plain: "true"
