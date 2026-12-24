@@ -74,20 +74,34 @@ jobs:
               valgrind) EXTRA_PACKAGES="$EXTRA_PACKAGES valgrind" ;;
           esac
           repo=https://download.opensuse.org/repositories/devel:/NemoMobile/openSUSE_Tumbleweed/devel:NemoMobile.repo
+          packages="git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES"
+          log="$RUNNER_TEMP/zypper.log"
+          set -o pipefail
           # The mirrors of openSUSE sometimes refuse a file or time out: wait and try again.
           for attempt in 1 2 3 4; do
               if { zypper -n lr devel_NemoMobile > /dev/null || zypper -n addrepo -f "$repo"; } \
-                  && zypper -n --gpg-auto-import-keys refresh --force \
-                  && zypper -n install --no-recommends git tar gzip gcc-c++ cmake ninja $EXTRA_PACKAGES \
-                  && zypper -n source-install -d "$PACKAGE"; then
-                  echo "installed=true" >> "$GITHUB_OUTPUT"
-                  exit 0
+                  && zypper -n --gpg-auto-import-keys refresh --force; then
+                  if zypper -n install --no-recommends $packages 2>&1 | tee "$log" \
+                      && zypper -n source-install -d "$PACKAGE" 2>&1 | tee -a "$log"; then
+                      echo "installed=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  # The repositories were read: a missing package is not an outage
+                  missing=$(grep -E "nothing provides|No provider of" "$log" | sort -u | paste -sd ";" || true)
+                  if [ -n "$missing" ]; then
+                      echo "::error::Cannot install the build dependencies of $PACKAGE: $missing"
+                      exit 1
+                  fi
+                  if ! zypper -n search -t srcpackage --match-exact "$PACKAGE" > /dev/null 2>&1; then
+                      echo "::error::Source package $PACKAGE is not in the repositories"
+                      exit 1
+                  fi
               fi
               echo "::warning::Installation failed (attempt $attempt)"
               if [ "$attempt" -lt 4 ]; then sleep $((attempt * 60)); fi
           done
-          # Usually the openSUSE repositories are down, which says nothing about the change: skip, don't fail
-          echo "::warning::Build and test skipped: the packages could not be installed"
+          # The openSUSE repositories or mirrors are down, which says nothing about the change: skip, don't fail
+          echo "::warning::Build and test skipped: the openSUSE repositories could not be read"
 
       - uses: actions/checkout@v7.0.1
         if: steps.install.outputs.installed == 'true'
