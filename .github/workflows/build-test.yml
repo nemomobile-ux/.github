@@ -81,7 +81,9 @@ jobs:
           for attempt in 1 2 3 4; do
               if { zypper -n lr devel_NemoMobile > /dev/null || zypper -n addrepo -f "$repo"; } \
                   && zypper -n --gpg-auto-import-keys refresh --force; then
-                  if zypper -n install --no-recommends $packages 2>&1 | tee "$log" \
+                  # The image has busybox-diffutils; build tools such as gettext-tools need the real diffutils
+                  if zypper -n install --no-recommends --force-resolution diffutils 2>&1 | tee "$log" \
+                      && zypper -n install --no-recommends $packages 2>&1 | tee -a "$log" \
                       && zypper -n source-install -d "$PACKAGE" 2>&1 | tee -a "$log"; then
                       echo "installed=true" >> "$GITHUB_OUTPUT"
                       exit 0
