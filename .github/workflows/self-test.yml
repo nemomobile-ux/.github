@@ -1,0 +1,19 @@
+name: Self-test of build-test.yml (do not merge)
+
+on:
+  pull_request:
+
+jobs:
+  # Both failed on 2026-12-25 with "nothing provides this-is-only-for-build-envs" (gettext-tools-mini).
+  # Expected green: the build dependencies install
+  lipstick:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      package: lipstick-qt6
+      plain: "true"
+
+  gallery:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      package: glacier-gallery
+      plain: "true"
